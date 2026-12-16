@@ -5,7 +5,7 @@ import Swal from "sweetalert2";
 
 const PW_KEY = "cardlink_password";
 const SPONSOR_KEY = "cardlink_sponsor";
-const DEFAULT_TARGET = "https://asiafilm.org/4/80238df09570d3d382dd0609fdadbbf0";
+const TARGET_KEY = "cardlink_target";
 const OG_W = 1200;
 const OG_H = 630;
 const STORAGE_LIMIT_BYTES = 1024 * 1024 * 1024;
@@ -59,7 +59,7 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [target, setTarget] = useState(DEFAULT_TARGET);
+  const [target, setTarget] = useState("");
   const [sponsorLink, setSponsorLink] = useState("");
   const [cards, setCards] = useState<CardItem[]>([]);
   const [cardsLoading, setCardsLoading] = useState(false);
@@ -99,6 +99,8 @@ export default function Home() {
         setPassword(saved);
         void loadCards(saved);
       }
+      const savedTarget = localStorage.getItem(TARGET_KEY);
+      if (savedTarget) setTarget(savedTarget);
       const savedSponsor = localStorage.getItem(SPONSOR_KEY);
       if (savedSponsor) setSponsorLink(savedSponsor);
     } catch {}
@@ -130,11 +132,13 @@ export default function Home() {
       const title = String(form.get("title") ?? "").trim();
       setPreview({ id: data.id, image: data.image, title, link: cardLink });
       const pw = String(form.get("password") ?? "");
+      const targetValue = String(form.get("target") ?? "").trim();
       const sponsor = String(form.get("sponsorLink") ?? "").trim();
       try {
         if (pw) {
           localStorage.setItem(PW_KEY, pw);
         }
+        localStorage.setItem(TARGET_KEY, targetValue);
         localStorage.setItem(SPONSOR_KEY, sponsor);
       } catch {}
       if (pw) await loadCards(pw);
@@ -203,7 +207,8 @@ export default function Home() {
           <input type="url" name="imageUrl" placeholder="https://..." />
         </label>
         <label>
-          Adsterra direct link
+        <label>
+          ????? Direct link
           <input
             type="url"
             name="target"
@@ -214,6 +219,15 @@ export default function Home() {
           />
         </label>
         <label>
+          ????? Sponsor link (popup-?? ????)
+          <input
+            type="url"
+            name="sponsorLink"
+            placeholder="https://..."
+            value={sponsorLink}
+            onChange={(e) => setSponsorLink(e.target.value)}
+          />
+        </label>
           Card title
           <input name="title" maxLength={80} placeholder="ঐচ্ছিক" />
         </label>

@@ -79,7 +79,6 @@ export async function POST(req: Request) {
   const sponsorLink = String(form.get("sponsorLink") ?? "").trim();
   if (!isHttp(target)) return fail("Direct link সঠিক নয়");
   if (sponsorLink && !isHttp(sponsorLink)) return fail("Sponsor link সঠিক নয়");
-  if (sponsorLink && sponsorLink === target) return fail("Sponsor link এবং Direct link একই হতে পারবে না");
 
   const videosRaw = String(form.get("videos") ?? "");
   const videoLines = videosRaw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
