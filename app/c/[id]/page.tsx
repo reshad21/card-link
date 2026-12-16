@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { head } from "@vercel/blob";
 import { notFound } from "next/navigation";
-import VideoGrid from "./VideoGrid";
+import CardMedia from "./CardMedia";
 
 type Props = { params: Promise<{ id: string }> };
 
 type CardData = { image: string; target: string; title: string; videos?: string[] };
+const VIDEO_INSTRUCTION = "নিচের বাটনে চাপ দিয়ে ভিডিও দেখুন";
 
 async function getCard(id: string) {
   if (!/^[a-f0-9]{8}$/.test(id)) return null;
@@ -17,10 +18,17 @@ async function getCard(id: string) {
   }
 }
 
+function getVideos(card: CardData) {
+  return Array.isArray(card.videos)
+    ? card.videos.filter((v): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{11}$/.test(v)).slice(0, 10)
+    : [];
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const card = await getCard((await params).id);
   if (!card) return {};
-  const title = card.title || "View";
+  const videos = getVideos(card);
+  const title = card.title || (videos.length > 0 ? VIDEO_INSTRUCTION : "View");
   return {
     title,
     openGraph: { title, images: [card.image] },
@@ -31,17 +39,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Card({ params }: Props) {
   const card = await getCard((await params).id);
   if (!card) notFound();
-  const videos = Array.isArray(card.videos)
-    ? card.videos.filter((v): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{11}$/.test(v)).slice(0, 10)
-    : [];
+  const videos = getVideos(card);
   return (
     <main className="card">
-      <a href={card.target} rel="nofollow sponsored noopener">
-        <img src={card.image} alt={card.title || "card"} />
-      </a>
-      {card.title && <h2>{card.title}</h2>}
+      <CardMedia image={card.image} title={card.title || ""} target={card.target} videos={videos} />
       <small>Sponsored</small>
-      <VideoGrid videos={videos} />
       <a className="sponsored-btn" href={card.target} target="_blank" rel="nofollow sponsored noopener">
         Sponsored অফার দেখুন
       </a>
