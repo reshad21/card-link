@@ -27,5 +27,5 @@ export async function POST(req: Request) {
   await put(`cards/${id}.json`, JSON.stringify({ image, target, title }), {
     access: "public", addRandomSuffix: false, contentType: "application/json",
   });
-  return Response.json({ id });
+  return Response.json({ id, image });
 }

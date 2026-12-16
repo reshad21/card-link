@@ -34,7 +34,7 @@ export default async function Card({ params }: Props) {
         <img src={card.image} alt={card.title || "card"} />
       </a>
       {card.title && <h2>{card.title}</h2>}
-      {/* <p>বিজ্ঞাপন লিংক — ছবিতে ক্লিক করলে স্পনসরড পেজ খুলবে</p> */}
+      <small>Sponsored</small>
     </main>
   );
 }
