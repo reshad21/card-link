@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 type Props = {
   image: string;
@@ -17,10 +17,9 @@ const AD_SEEN_KEY = "own_ad_seen";
 export default function CardMedia({ image, title, target, videos, ownAdImageUrl, ownAdLink }: Props) {
   const [active, setActive] = useState<number | null>(null);
   const [pendingVideo, setPendingVideo] = useState<number | null>(null);
-  const [countdown, setCountdown] = useState(5);
   const playerRef = useRef<HTMLDivElement | null>(null);
 
-  const hasOwnAd = Boolean(ownAdImageUrl && ownAdLink);
+  const hasOwnAd = Boolean(ownAdLink);
 
   function startPlay(i: number) {
     setActive(i);
@@ -46,8 +45,6 @@ export default function CardMedia({ image, title, target, videos, ownAdImageUrl,
   function handleTileClick(i: number) {
     if (hasOwnAd && !hasSeenAd()) {
       setPendingVideo(i);
-      setCountdown(5);
-      markAdSeen();
       return;
     }
     startPlay(i);
@@ -57,27 +54,13 @@ export default function CardMedia({ image, title, target, videos, ownAdImageUrl,
     setPendingVideo(null);
   }
 
-  function continueToVideo() {
+  function openSponsorAndPlay() {
     if (pendingVideo === null) return;
     const i = pendingVideo;
+    markAdSeen();
     setPendingVideo(null);
     startPlay(i);
   }
-
-  useEffect(() => {
-    if (pendingVideo === null) return;
-    setCountdown(5);
-    const timer = window.setInterval(() => {
-      setCountdown((c) => {
-        if (c <= 1) {
-          window.clearInterval(timer);
-          return 0;
-        }
-        return c - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [pendingVideo]);
 
   const activeId = active !== null ? videos[active] : null;
   const showInstruction = videos.length > 0;
@@ -133,7 +116,7 @@ export default function CardMedia({ image, title, target, videos, ownAdImageUrl,
       )}
 
       {pendingVideo !== null && hasOwnAd && (
-        <div className="ad-modal" role="dialog" aria-modal="true" aria-label="বিজ্ঞাপন">
+        <div className="ad-modal" role="dialog" aria-modal="true" aria-label="স্পনসর">
           <div className="ad-modal-card">
             <div className="ad-modal-head">
               <span className="ad-badge">বিজ্ঞাপন</span>
@@ -141,19 +124,24 @@ export default function CardMedia({ image, title, target, videos, ownAdImageUrl,
                 ✕
               </button>
             </div>
-            <a href={ownAdLink} target="_blank" rel="nofollow sponsored noopener" className="ad-media-link">
-              <img src={ownAdImageUrl} alt="বিজ্ঞাপন" className="ad-image" />
-            </a>
+            <div className="ad-modal-body">
+              <p className="ad-modal-text">ভিডিওটি দেখতে নিচের বাটনে চাপ দিন। একটি বিজ্ঞাপন পেজ নতুন ট্যাবে খুলবে।</p>
+              {ownAdImageUrl ? (
+                <a href={ownAdLink} target="_blank" rel="nofollow sponsored noopener" className="ad-media-link">
+                  <img src={ownAdImageUrl} alt="বিজ্ঞাপন" className="ad-image" />
+                </a>
+              ) : null}
+            </div>
             <div className="ad-modal-actions">
-              {countdown > 0 ? (
-                <button type="button" className="ad-wait" disabled>
-                  ভিডিও দেখুন ({countdown})
-                </button>
-              ) : (
-                <button type="button" className="ad-continue" onClick={continueToVideo}>
-                  ভিডিও দেখুন
-                </button>
-              )}
+              <a
+                className="ad-sponsor-btn"
+                href={ownAdLink}
+                target="_blank"
+                rel="nofollow sponsored noopener"
+                onClick={openSponsorAndPlay}
+              >
+                Sponsor পেজ খুলুন
+              </a>
             </div>
           </div>
         </div>
