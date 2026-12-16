@@ -2,11 +2,49 @@
 import { useEffect, useState } from "react";
 
 const PW_KEY = "cardlink_password";
+const OG_W = 1200;
+const OG_H = 630;
 
 type Preview = { id: string; image: string; title: string; link: string };
 
+async function makeOgImage(file: File): Promise<File> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("ছবি পড়া যায়নি"));
+      el.src = url;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = OG_W;
+    canvas.height = OG_H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas সমর্থিত নয়");
+
+    const coverScale = Math.max(OG_W / img.width, OG_H / img.height);
+    const cw = img.width * coverScale;
+    const ch = img.height * coverScale;
+    ctx.save();
+    ctx.filter = "blur(24px)";
+    ctx.drawImage(img, (OG_W - cw) / 2 - 24, (OG_H - ch) / 2 - 24, cw + 48, ch + 48);
+    ctx.restore();
+
+    const containScale = Math.min(OG_W / img.width, OG_H / img.height);
+    const dw = img.width * containScale;
+    const dh = img.height * containScale;
+    ctx.drawImage(img, (OG_W - dw) / 2, (OG_H - dh) / 2, dw, dh);
+
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("ছবি তৈরি করা যায়নি"))), "image/jpeg", 0.92);
+    });
+    return new File([blob], "card.jpg", { type: "image/jpeg" });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export default function Home() {
-  const [link, setLink] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
@@ -42,16 +80,18 @@ export default function Home() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    setLink("");
     setPreview(null);
     try {
       const form = new FormData(e.currentTarget);
+      const file = form.get("file");
+      if (file instanceof File && file.size > 0) {
+        form.set("file", await makeOgImage(file));
+      }
       const res = await fetch("/api/create", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       const cardLink = `${location.origin}/c/${data.id}`;
       const title = String(form.get("title") ?? "").trim();
-      setLink(cardLink);
       setPreview({ id: data.id, image: data.image, title, link: cardLink });
       try {
         const pw = String(form.get("password") ?? "");
@@ -131,18 +171,6 @@ export default function Home() {
         <button disabled={busy}>{busy ? "তৈরি হচ্ছে..." : "Card বানান"}</button>
       </form>
       {error && <p className="err">{error}</p>}
-      {link && (
-        <div className="box">
-          <p>
-            <a href={link} target="_blank" rel="noreferrer">
-              {link}
-            </a>
-          </p>
-          <button type="button" onClick={() => navigator.clipboard.writeText(link)}>
-            Link কপি করুন
-          </button>
-        </div>
-      )}
       {preview && (
         <div className="preview box">
           <p className="preview-label">প্রিভিউ</p>
