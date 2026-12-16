@@ -72,11 +72,14 @@ export async function POST(req: Request) {
   const password = process.env.APP_PASSWORD;
   if (!password || form.get("password") !== password) return fail("পাসওয়ার্ড ভুল", 401);
 
-  const target = String(form.get("target") ?? "");
+  const target = String(form.get("target") ?? "").trim();
   const title = String(form.get("title") ?? "").slice(0, 80);
-  let image = String(form.get("imageUrl") ?? "");
+  let image = String(form.get("imageUrl") ?? "").trim();
   const file = form.get("file");
+  const sponsorLink = String(form.get("sponsorLink") ?? "").trim();
   if (!isHttp(target)) return fail("Direct link সঠিক নয়");
+  if (sponsorLink && !isHttp(sponsorLink)) return fail("Sponsor link সঠিক নয়");
+  if (sponsorLink && sponsorLink === target) return fail("Sponsor link এবং Direct link একই হতে পারবে না");
 
   const videosRaw = String(form.get("videos") ?? "");
   const videoLines = videosRaw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
@@ -96,7 +99,7 @@ export async function POST(req: Request) {
   }
   if (!isHttp(image)) return fail("ছবি অথবা ছবির URL দিন");
 
-  await put(`cards/${id}.json`, JSON.stringify({ image, target, title, videos }), {
+  await put(`cards/${id}.json`, JSON.stringify({ image, target, title, videos, sponsorLink }), {
     access: "public", addRandomSuffix: false, contentType: "application/json",
   });
 

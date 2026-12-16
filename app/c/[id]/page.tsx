@@ -5,7 +5,7 @@ import CardMedia from "./CardMedia";
 
 type Props = { params: Promise<{ id: string }> };
 
-type CardData = { image: string; target: string; title: string; videos?: string[] };
+type CardData = { image: string; target: string; title: string; videos?: string[]; sponsorLink?: string };
 const VIDEO_INSTRUCTION = "নিচের বাটনে চাপ দিয়ে ভিডিও দেখুন";
 
 async function getCard(id: string) {
@@ -41,7 +41,7 @@ export default async function Card({ params }: Props) {
   if (!card) notFound();
   const videos = getVideos(card);
   const ownAdImageUrl = process.env.OWN_AD_IMAGE_URL || "";
-  const ownAdLink = process.env.OWN_AD_LINK || "";
+  const sponsorLink = typeof card.sponsorLink === "string" ? card.sponsorLink : "";
   return (
     <main className="card">
       <CardMedia
@@ -50,7 +50,7 @@ export default async function Card({ params }: Props) {
         target={card.target}
         videos={videos}
         ownAdImageUrl={ownAdImageUrl}
-        ownAdLink={ownAdLink}
+        ownAdLink={sponsorLink}
       />
       <small>Sponsored</small>
       <a className="sponsored-btn" href={card.target} target="_blank" rel="nofollow sponsored noopener">

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import Swal from "sweetalert2";
 
 const PW_KEY = "cardlink_password";
+const SPONSOR_KEY = "cardlink_sponsor";
 const DEFAULT_TARGET = "https://asiafilm.org/4/80238df09570d3d382dd0609fdadbbf0";
 const OG_W = 1200;
 const OG_H = 630;
@@ -59,6 +60,7 @@ export default function Home() {
   const [showPassword, setShowPassword] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [target, setTarget] = useState(DEFAULT_TARGET);
+  const [sponsorLink, setSponsorLink] = useState("");
   const [cards, setCards] = useState<CardItem[]>([]);
   const [cardsLoading, setCardsLoading] = useState(false);
   const [usedBytes, setUsedBytes] = useState<number | null>(null);
@@ -97,6 +99,8 @@ export default function Home() {
         setPassword(saved);
         void loadCards(saved);
       }
+      const savedSponsor = localStorage.getItem(SPONSOR_KEY);
+      if (savedSponsor) setSponsorLink(savedSponsor);
     } catch {}
   }, [loadCards]);
 
@@ -126,10 +130,12 @@ export default function Home() {
       const title = String(form.get("title") ?? "").trim();
       setPreview({ id: data.id, image: data.image, title, link: cardLink });
       const pw = String(form.get("password") ?? "");
+      const sponsor = String(form.get("sponsorLink") ?? "").trim();
       try {
         if (pw) {
           localStorage.setItem(PW_KEY, pw);
         }
+        localStorage.setItem(SPONSOR_KEY, sponsor);
       } catch {}
       if (pw) await loadCards(pw);
       toast.success("Card তৈরি হয়েছে");
@@ -214,6 +220,16 @@ export default function Home() {
         <label>
           YouTube ভিডিও লিংক (প্রতি লাইনে একটি, সর্বোচ্চ ১০টি)
           <textarea name="videos" rows={4} placeholder={"https://www.youtube.com/watch?v=...\nhttps://youtu.be/..."} />
+        </label>
+        <label>
+          নিজের Sponsor link (popup-এর জন্য)
+          <input
+            type="url"
+            name="sponsorLink"
+            placeholder="https://..."
+            value={sponsorLink}
+            onChange={(e) => setSponsorLink(e.target.value)}
+          />
         </label>
         <label>
           পাসওয়ার্ড
