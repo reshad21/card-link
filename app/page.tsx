@@ -1,11 +1,20 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import Swal from "sweetalert2";
 
 const PW_KEY = "cardlink_password";
+const DEFAULT_TARGET = "https://asiafilm.org/4/80238df09570d3d382dd0609fdadbbf0";
 const OG_W = 1200;
 const OG_H = 630;
+const STORAGE_LIMIT_BYTES = 1024 * 1024 * 1024;
+
+function fbDebugUrl(cardUrl: string) {
+  return `https://developers.facebook.com/tools/debug/?q=${encodeURIComponent(cardUrl)}`;
+}
 
 type Preview = { id: string; image: string; title: string; link: string };
+type CardItem = { id: string; image: string; title: string; createdAt: string };
 
 async function makeOgImage(file: File): Promise<File> {
   const url = URL.createObjectURL(file);
@@ -45,41 +54,64 @@ async function makeOgImage(file: File): Promise<File> {
 }
 
 export default function Home() {
-  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
-  const [hasSaved, setHasSaved] = useState(false);
-  const [preview, setPreview] = useState<Preview | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [target, setTarget] = useState(DEFAULT_TARGET);
+  const [cards, setCards] = useState<CardItem[]>([]);
+  const [cardsLoading, setCardsLoading] = useState(false);
+  const [usedBytes, setUsedBytes] = useState<number | null>(null);
+
+  const loadCards = useCallback(async (pw: string) => {
+    if (!pw) {
+      setCards([]);
+      setUsedBytes(null);
+      return;
+    }
+    setCardsLoading(true);
+    try {
+      const res = await fetch("/api/cards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: pw }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setCards(Array.isArray(data.cards) ? data.cards : []);
+      setUsedBytes(typeof data.usedBytes === "number" ? data.usedBytes : null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "কার্ড লোড করা যায়নি";
+      toast.error(msg);
+      setCards([]);
+      setUsedBytes(null);
+    } finally {
+      setCardsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(PW_KEY);
-      if (saved) setHasSaved(true);
-    } catch {}
-  }, []);
-
-  function fillPassword() {
-    try {
-      const saved = localStorage.getItem(PW_KEY);
       if (saved) {
         setPassword(saved);
-        setHasSaved(true);
+        void loadCards(saved);
       }
     } catch {}
-  }
+  }, [loadCards]);
 
   function forgetPassword() {
     try {
       localStorage.removeItem(PW_KEY);
     } catch {}
-    setHasSaved(false);
+    setPassword("");
+    setCards([]);
+    setUsedBytes(null);
   }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
-    setError("");
     setPreview(null);
     try {
       const form = new FormData(e.currentTarget);
@@ -93,17 +125,62 @@ export default function Home() {
       const cardLink = `${location.origin}/c/${data.id}`;
       const title = String(form.get("title") ?? "").trim();
       setPreview({ id: data.id, image: data.image, title, link: cardLink });
+      const pw = String(form.get("password") ?? "");
       try {
-        const pw = String(form.get("password") ?? "");
         if (pw) {
           localStorage.setItem(PW_KEY, pw);
-          setHasSaved(true);
         }
       } catch {}
+      if (pw) await loadCards(pw);
+      toast.success("Card তৈরি হয়েছে");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "কিছু একটা সমস্যা হয়েছে");
+      toast.error(err instanceof Error ? err.message : "কিছু একটা সমস্যা হয়েছে");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function deleteCard(id: string) {
+    if (!password) return;
+    toast.loading("ডিলিট হচ্ছে...", { id });
+    try {
+      const res = await fetch("/api/cards", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password, id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      await loadCards(password);
+      toast.success("কার্ড ডিলিট হয়েছে", { id });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "ডিলিট করা যায়নি", { id });
+    }
+  }
+
+  async function confirmDelete(id: string) {
+    const result = await Swal.fire({
+      icon: "warning",
+      title: "কার্ডটি ডিলিট করবেন?",
+      text: "এই link আর কাজ করবে না",
+      showCancelButton: true,
+      confirmButtonText: "ডিলিট",
+      cancelButtonText: "বাতিল",
+      confirmButtonColor: "#dc2626",
+      focusCancel: true,
+      reverseButtons: true,
+    });
+    if (result.isConfirmed) {
+      await deleteCard(id);
+    }
+  }
+
+  async function copyText(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Link কপি হয়েছে");
+    } catch {
+      toast.error("কপি করা যায়নি");
     }
   }
 
@@ -121,7 +198,14 @@ export default function Home() {
         </label>
         <label>
           Adsterra direct link
-          <input type="url" name="target" required placeholder="https://..." />
+          <input
+            type="url"
+            name="target"
+            required
+            placeholder="https://..."
+            value={target}
+            onChange={(e) => setTarget(e.target.value)}
+          />
         </label>
         <label>
           Card title
@@ -160,9 +244,6 @@ export default function Home() {
                 )}
               </button>
             </div>
-            <button type="button" className="btn-secondary" onClick={fillPassword} disabled={!hasSaved}>
-              Password
-            </button>
             <button type="button" className="btn-ghost" onClick={forgetPassword}>
               ভুলে যান
             </button>
@@ -170,7 +251,6 @@ export default function Home() {
         </label>
         <button disabled={busy}>{busy ? "তৈরি হচ্ছে..." : "Card বানান"}</button>
       </form>
-      {error && <p className="err">{error}</p>}
       {preview && (
         <div className="preview box">
           <p className="preview-label">প্রিভিউ</p>
@@ -184,15 +264,72 @@ export default function Home() {
             </a>
           </p>
           <div className="preview-actions">
-            <button type="button" onClick={() => navigator.clipboard.writeText(preview.link)}>
+            <button type="button" onClick={() => copyText(preview.link)}>
               Link কপি করুন
             </button>
             <a className="btn-link" href={preview.link} target="_blank" rel="noreferrer">
               Open
             </a>
+            <a className="btn-link" href={fbDebugUrl(preview.link)} target="_blank" rel="noreferrer">
+              FB Debug
+            </a>
           </div>
         </div>
       )}
+
+      <section className="my-cards">
+        <div className="my-cards-head">
+          <h2>আমার Cards</h2>
+          <button type="button" className="btn-secondary btn-small" onClick={() => loadCards(password)} disabled={cardsLoading || !password}>
+            {cardsLoading ? "লোড হচ্ছে..." : "রিফ্রেশ"}
+          </button>
+        </div>
+        {usedBytes !== null && (() => {
+          const usedMB = usedBytes / (1024 * 1024);
+          const remainingMB = Math.max(0, (STORAGE_LIMIT_BYTES - usedBytes) / (1024 * 1024));
+          const pct = Math.min(100, (usedBytes / STORAGE_LIMIT_BYTES) * 100);
+          const danger = pct > 80;
+          return (
+            <div className="storage">
+              <p className="storage-text">
+                ব্যবহার হয়েছে {usedMB.toFixed(1)} MB / 1 GB, বাকি {remainingMB.toFixed(1)} MB
+              </p>
+              <div className="storage-bar" aria-label="স্টোরেজ ব্যবহার">
+                <div className={`storage-fill${danger ? " danger" : ""}`} style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          );
+        })()}
+        {!password && <p className="muted">পাসওয়ার্ড দিলে আপনার কার্ডগুলো দেখা যাবে।</p>}
+        {password && !cardsLoading && cards.length === 0 && <p className="muted">এখনো কোনো কার্ড নেই।</p>}
+        <div className="cards-grid">
+          {cards.map((card) => {
+            const cardLink = `${typeof window !== "undefined" ? window.location.origin : ""}/c/${card.id}`;
+            return (
+              <div key={card.id} className="card-item">
+                <a href={`/c/${card.id}`} target="_blank" rel="noreferrer" className="card-thumb-link">
+                  <img src={card.image} alt={card.title || "card"} className="card-thumb" />
+                </a>
+                <div className="card-item-body">
+                  <p className="card-item-title">{card.title || "শিরোনাম নেই"}</p>
+                  <p className="card-item-date">{new Date(card.createdAt).toLocaleString("bn-BD")}</p>
+                  <div className="card-item-actions">
+                    <button type="button" className="btn-secondary btn-small" onClick={() => copyText(cardLink)}>
+                      Link কপি
+                    </button>
+                    <a className="btn-link btn-small" href={fbDebugUrl(cardLink)} target="_blank" rel="noreferrer">
+                      FB Debug
+                    </a>
+                    <button type="button" className="btn-danger btn-small" onClick={() => void confirmDelete(card.id)}>
+                      ডিলিট
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
     </main>
   );
 }

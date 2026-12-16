@@ -5,6 +5,44 @@ const isHttp = (v: string) => {
   try { return ["http:", "https:"].includes(new URL(v).protocol); } catch { return false; }
 };
 
+async function scrapeFacebook(cardUrl: string) {
+  const appId = process.env.FB_APP_ID;
+  const appSecret = process.env.FB_APP_SECRET;
+  if (!appId || !appSecret) return;
+
+  try {
+    const host = new URL(cardUrl).hostname;
+    if (host === "localhost" || host === "127.0.0.1") return;
+  } catch {
+    return;
+  }
+
+  const body = new URLSearchParams({
+    id: cardUrl,
+    scrape: "true",
+    access_token: `${appId}|${appSecret}`,
+  });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch("https://graph.facebook.com/", {
+      method: "POST",
+      body,
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.error("FB scrape failed", res.status, text.slice(0, 200));
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("FB scrape error", msg);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function POST(req: Request) {
   const form = await req.formData();
   const password = process.env.APP_PASSWORD;
@@ -27,5 +65,9 @@ export async function POST(req: Request) {
   await put(`cards/${id}.json`, JSON.stringify({ image, target, title }), {
     access: "public", addRandomSuffix: false, contentType: "application/json",
   });
+
+  const origin = new URL(req.url).origin;
+  await scrapeFacebook(`${origin}/c/${id}`);
+
   return Response.json({ id, image });
 }
