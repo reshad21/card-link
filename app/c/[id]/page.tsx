@@ -29,12 +29,12 @@ export default async function Card({ params }: Props) {
   const card = await getCard((await params).id);
   if (!card) notFound();
   return (
-    <main>
+    <main className="card">
       <a href={card.target} rel="nofollow sponsored noopener">
         <img src={card.image} alt={card.title || "card"} />
       </a>
       {card.title && <h2>{card.title}</h2>}
-      <p>বিজ্ঞাপন লিংক — ছবিতে ক্লিক করলে স্পনসরড পেজ খুলবে</p>
+      {/* <p>বিজ্ঞাপন লিংক — ছবিতে ক্লিক করলে স্পনসরড পেজ খুলবে</p> */}
     </main>
   );
 }
