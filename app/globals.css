@@ -49,6 +49,18 @@ main button.video-thumb-btn{all:unset;position:absolute;inset:0;display:block;wi
 .video-play svg{margin-left:2px}
 .video-num{position:absolute;left:8px;top:8px;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:rgba(0,0,0,.7);color:#fff;font-size:12px;line-height:22px;text-align:center;font-weight:600}
 .sponsored-btn{display:block;margin-top:16px;padding:14px;border-radius:10px;background:#18181b;color:#fff;text-decoration:none;font-weight:600;text-align:center}
+.ad-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}
+.ad-modal-card{width:min(420px,100%);background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.ad-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #e4e4e7}
+.ad-badge{display:inline-block;padding:4px 10px;border-radius:999px;background:#f4f4f5;color:#52525b;font-size:12px;font-weight:600}
+main button.ad-close{width:32px;height:32px;padding:0;border:0;background:transparent;color:#52525b;font-size:18px;line-height:1;cursor:pointer;border-radius:8px}
+main button.ad-close:hover{background:#f4f4f5;color:#18181b}
+.ad-media-link{display:block;background:#f4f4f5}
+.ad-image{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:0}
+.ad-modal-actions{padding:12px}
+main button.ad-wait,main button.ad-continue{width:100%;padding:12px;border-radius:10px;border:0;font:inherit;font-weight:600}
+main button.ad-wait{background:#d4d4d8;color:#52525b;cursor:default}
+main button.ad-continue{background:#18181b;color:#fff;cursor:pointer}
 @media (min-width:700px){.videos-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .my-cards{margin-top:28px;display:grid;gap:12px}
 .my-cards-head{display:flex;align-items:center;justify-content:space-between;gap:12px}

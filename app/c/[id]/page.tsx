@@ -40,9 +40,18 @@ export default async function Card({ params }: Props) {
   const card = await getCard((await params).id);
   if (!card) notFound();
   const videos = getVideos(card);
+  const ownAdImageUrl = process.env.OWN_AD_IMAGE_URL || "";
+  const ownAdLink = process.env.OWN_AD_LINK || "";
   return (
     <main className="card">
-      <CardMedia image={card.image} title={card.title || ""} target={card.target} videos={videos} />
+      <CardMedia
+        image={card.image}
+        title={card.title || ""}
+        target={card.target}
+        videos={videos}
+        ownAdImageUrl={ownAdImageUrl}
+        ownAdLink={ownAdLink}
+      />
       <small>Sponsored</small>
       <a className="sponsored-btn" href={card.target} target="_blank" rel="nofollow sponsored noopener">
         Sponsored অফার দেখুন
