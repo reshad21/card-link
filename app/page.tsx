@@ -212,6 +212,10 @@ export default function Home() {
           <input name="title" maxLength={80} placeholder="ঐচ্ছিক" />
         </label>
         <label>
+          YouTube ভিডিও লিংক (প্রতি লাইনে একটি, সর্বোচ্চ ১০টি)
+          <textarea name="videos" rows={4} placeholder={"https://www.youtube.com/watch?v=...\nhttps://youtu.be/..."} />
+        </label>
+        <label>
           পাসওয়ার্ড
           <div className="pw-row">
             <div className="pw-input-wrap">
