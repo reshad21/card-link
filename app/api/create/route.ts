@@ -85,7 +85,7 @@ export async function POST(req: Request) {
   for (const line of videoLines) {
     const id = parseYouTubeId(line);
     if (!id) return fail("YouTube ভিডিও লিংক সঠিক নয়");
-    if (!videos.includes(id)) videos.push(id);
+    videos.push(id);
   }
 
   const id = crypto.randomUUID().slice(0, 8);

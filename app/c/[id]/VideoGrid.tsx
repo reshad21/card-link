@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 export default function VideoGrid({ videos }: { videos: string[] }) {
-  const [active, setActive] = useState<string | null>(null);
+  const [active, setActive] = useState<number | null>(null);
   if (videos.length === 0) return null;
 
   return (
@@ -11,9 +11,9 @@ export default function VideoGrid({ videos }: { videos: string[] }) {
       <h3 className="videos-title">ভিডিও</h3>
       <div className="videos-grid">
         {videos.map((id, i) => {
-          const playing = active === id;
+          const playing = active === i;
           return (
-            <div key={id} className="video-tile">
+            <div key={i} className="video-tile">
               {playing ? (
                 <iframe
                   className="video-frame"
@@ -23,7 +23,7 @@ export default function VideoGrid({ videos }: { videos: string[] }) {
                   allowFullScreen
                 />
               ) : (
-                <button type="button" className="video-thumb-btn" onClick={() => setActive(id)} aria-label={`ভিডিও ${i + 1} চালান`}>
+                <button type="button" className="video-thumb-btn" onClick={() => setActive(i)} aria-label={`ভিডিও ${i + 1} চালান`}>
                   <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt={`ভিডিও ${i + 1}`} className="video-thumb" loading="lazy" />
                   <span className="video-play" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
