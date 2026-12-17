@@ -66,19 +66,21 @@ export default async function Card({ params }: Props) {
   const sponsorLink = typeof card.sponsorLink === "string" ? card.sponsorLink : "";
   return (
     <main className="card" lang={lang}>
-      <CardMedia
-        image={card.image}
-        title={card.title || ""}
-        target={card.target}
-        videos={videos}
-        ownAdImageUrl={ownAdImageUrl}
-        ownAdLink={sponsorLink}
-        lang={lang}
-      />
-      <small>{t.sponsored}</small>
-      <a className="sponsored-btn" href={card.target} target="_blank" rel="nofollow sponsored noopener">
-        {t.sponsoredOffer}
-      </a>
+      <div className="card-panel">
+        <CardMedia
+          image={card.image}
+          title={card.title || ""}
+          target={card.target}
+          videos={videos}
+          ownAdImageUrl={ownAdImageUrl}
+          ownAdLink={sponsorLink}
+          lang={lang}
+        />
+        <small>{t.sponsored}</small>
+        <a className="sponsored-btn" href={card.target} target="_blank" rel="nofollow sponsored noopener">
+          {t.sponsoredOffer}
+        </a>
+      </div>
     </main>
   );
 }

@@ -1,4 +1,4 @@
-body{margin:0;font-family:system-ui,sans-serif;background:#f4f4f5;color:#18181b}
+body{margin:0;font-family:system-ui,sans-serif;background:linear-gradient(135deg,#eef2ff,#f8fafc);color:#0f172a}
 main{max-width:420px;margin:0 auto;padding:24px 16px}
 form,.box{display:grid;gap:12px}
 label{display:grid;gap:6px;font-size:14px}
@@ -86,3 +86,46 @@ main button.ad-close:hover{background:#f4f4f5;color:#18181b}
 .card-item-actions button,.card-item-actions .btn-link{flex:1}
 .btn-danger{background:#fff;color:#b91c1c;border:1px solid #fecaca}
 @media (max-width:420px){.cards-grid{grid-template-columns:1fr}.card-thumb{height:180px}}
+
+/* ===== App scoped design (home page) ===== */
+.app{max-width:600px;margin:0 auto;padding:0 16px;color:#0f172a}
+.app header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 0 8px}
+.app-header-row{display:flex;align-items:center;gap:12px}
+.app-logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#4f46e5,#7c3aed);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:18px;line-height:1}
+.app h1{margin:0;font-size:20px;font-weight:700;color:#0f172a;letter-spacing:-0.01em}
+.app form.panel{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.06);display:flex;flex-direction:column;gap:16px}
+.app input,.app textarea,.app select{border-radius:10px;border:1px solid #cbd5e1;padding:10px 12px;width:100%;box-sizing:border-box;background:#fff;color:#0f172a;font:inherit}
+.app input:focus,.app textarea:focus,.app select:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,0.15)}
+.app input[type="file"]{border:2px dashed #cbd5e1;background:#f8fafc;padding:14px 12px;cursor:pointer;color:#0f172a}
+.app button[type="submit"]{background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:12px 16px;font-weight:600;cursor:pointer;font:inherit;font-size:14px}
+.app button[type="submit"]:hover:not(:disabled){background:#4338ca}
+.app button[type="submit"]:disabled{opacity:0.6;cursor:default}
+.app .btn-secondary{background:#f1f5f9;color:#0f172a;border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.app .my-cards{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.06)}
+.app .preview{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;box-shadow:0 4px 20px rgba(0,0,0,0.06)}
+.app .card-item{transition:transform 0.2s ease,box-shadow 0.2s ease;border:1px solid #e2e8f0}
+.app .card-item:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,0.08)}
+.app .storage-fill{background:#4f46e5}
+.app .storage-fill.danger{background:#dc2626}
+.app .lang-switch{margin:0}
+
+/* Preserve special buttons under .app (eye icon, lang switch, video tiles, popup) */
+.app button.pw-toggle{all:unset;cursor:pointer}
+.app button.lang-btn{all:unset;cursor:pointer}
+.app button.video-thumb-btn{all:unset}
+.app button.ad-close{all:unset;cursor:pointer}
+.app .video-counter{font-size:12px;color:#64748b;margin-left:8px}
+.app .video-row{display:flex;gap:8px;align-items:center;margin-top:6px}
+.app .video-num{min-width:18px;width:18px;text-align:right;color:#64748b;font-size:13px}
+.app button.btn-remove-video{all:unset;cursor:pointer;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;border-radius:6px;font-size:16px;line-height:1;padding:0;margin:0}
+.app button.btn-remove-video:hover{background:#fecaca}
+.app button.btn-remove-video:disabled{opacity:0.5;cursor:not-allowed}
+
+/* ===== Card page panel ===== */
+.card-panel{background:#fff;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,0.08);border:1px solid #e2e8f0;padding:24px;margin:16px auto;max-width:100%}
+@media (max-width:460px){.card-panel{border:none}}
+.pw-row{display:flex;gap:8px;align-items:stretch}
+.pw-row .pw-input-wrap{position:relative;flex:1;min-width:0}
+.pw-row .pw-input-wrap input{width:100%;padding-right:46px}
+.pw-row .pw-input-wrap button.pw-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;padding:0;margin:0;border:0;background:transparent;color:#64748b;display:flex;align-items:center;justify-content:center}
+.pw-row button.btn-ghost{width:auto;white-space:nowrap}

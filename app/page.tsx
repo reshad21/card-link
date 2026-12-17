@@ -15,6 +15,11 @@ function fbDebugUrl(cardUrl: string) {
   return `https://developers.facebook.com/tools/debug/?q=${encodeURIComponent(cardUrl)}`;
 }
 
+const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
+function toBn(n: number) {
+  return String(n).replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
+}
+
 type Preview = { id: string; image: string; title: string; link: string };
 type CardItem = { id: string; image: string; title: string; createdAt: string };
 
@@ -62,6 +67,8 @@ export default function Home() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [target, setTarget] = useState("");
   const [sponsorLink, setSponsorLink] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [videos, setVideos] = useState<string[]>([""]);
   const [cards, setCards] = useState<CardItem[]>([]);
   const [cardsLoading, setCardsLoading] = useState(false);
   const [usedBytes, setUsedBytes] = useState<number | null>(null);
@@ -70,6 +77,34 @@ export default function Home() {
 
   const t = ui[lang];
   const locale = lang === "bn" ? "bn-BD" : "en-US";
+
+  const filledVideos = videos.filter((v) => v.trim() !== "").length;
+  const videoCounter =
+    lang === "bn" ? `${toBn(filledVideos)}/${toBn(10)}` : `${filledVideos}/10`;
+
+  function addVideo() {
+    if (videos.length >= 10) return;
+    setVideos([...videos, ""]);
+  }
+
+  function removeVideo(index: number) {
+    if (videos.length <= 1) return;
+    setVideos(videos.filter((_, i) => i !== index));
+  }
+
+  function setVideo(index: number, value: string) {
+    const parts = value.split("\n");
+    if (parts.length === 1) {
+      const next = [...videos];
+      next[index] = value;
+      setVideos(next);
+      return;
+    }
+    const next = [...videos];
+    next.splice(index, 1, ...parts);
+    if (next.length > 10) next.length = 10;
+    setVideos(next);
+  }
 
   const loadCards = useCallback(async (pw: string, l: Lang) => {
     if (!pw) {
@@ -115,6 +150,16 @@ export default function Home() {
     } catch {}
   }, [loadCards]);
 
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(location.search);
+      const image = params.get("image");
+      if (image && /^https?:\/\//.test(image)) {
+        setImageUrl(image);
+      }
+    } catch {}
+  }, []);
+
   function changeLang(next: Lang) {
     setLang(next);
     try { localStorage.setItem(LANG_KEY, next); } catch {}
@@ -140,6 +185,7 @@ export default function Home() {
         form.set("file", await makeOgImage(file));
       }
       form.set("lang", cardLang);
+      form.set("videos", videos.filter((v) => v.trim()).join("\n"));
       const res = await fetch("/api/create", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -210,21 +256,26 @@ export default function Home() {
   }
 
   return (
-    <main>
-      <div className="lang-switch" aria-label={t.langSwitchLabel}>
-        <button type="button" className={`lang-btn${lang === "bn" ? " active" : ""}`} onClick={() => changeLang("bn")}>বাংলা</button>
-        <span className="lang-sep">|</span>
-        <button type="button" className={`lang-btn${lang === "en" ? " active" : ""}`} onClick={() => changeLang("en")}>English</button>
-      </div>
-      <h1>{t.homeTitle}</h1>
-      <form onSubmit={submit}>
+    <main className="app">
+      <header>
+        <div className="app-header-row">
+          <div className="app-logo">C</div>
+          <h1>{t.homeTitle}</h1>
+        </div>
+        <div className="lang-switch" aria-label={t.langSwitchLabel}>
+          <button type="button" className={`lang-btn${lang === "bn" ? " active" : ""}`} onClick={() => changeLang("bn")}>বাংলা</button>
+          <span className="lang-sep">|</span>
+          <button type="button" className={`lang-btn${lang === "en" ? " active" : ""}`} onClick={() => changeLang("en")}>English</button>
+        </div>
+      </header>
+      <form className="panel" onSubmit={submit}>
         <label>
           {t.uploadLabel}
           <input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif" />
         </label>
         <label>
           {t.imageUrlLabel}
-          <input type="url" name="imageUrl" placeholder={t.imageUrlPlaceholder} />
+          <input type="url" name="imageUrl" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder={t.imageUrlPlaceholder} />
         </label>
         <label>
           {t.directLinkLabel}
@@ -253,7 +304,35 @@ export default function Home() {
         </label>
         <label>
           {t.videosLabel}
-          <textarea name="videos" rows={4} placeholder={t.videosPlaceholder} />
+          <span className="video-counter">{videoCounter}</span>
+          {videos.map((v, i) => (
+            <div key={i} className="video-row">
+              <span className="video-num">{i + 1}.</span>
+              <input
+                type="url"
+                value={v}
+                onChange={(e) => setVideo(i, e.target.value)}
+                placeholder={t.videosPlaceholder}
+              />
+              <button
+                type="button"
+                className="btn-remove-video"
+                onClick={() => removeVideo(i)}
+                disabled={videos.length <= 1}
+                aria-label={t.removeVideo}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn-secondary btn-add-video"
+            onClick={addVideo}
+            disabled={videos.length >= 10}
+          >
+            {t.addVideo}
+          </button>
         </label>
         <label>
           {t.cardLangLabel}
@@ -303,7 +382,7 @@ export default function Home() {
         <button disabled={busy}>{busy ? t.creating : t.create}</button>
       </form>
       {preview && (
-        <div className="preview box">
+        <div className="preview">
           <p className="preview-label">{t.preview}</p>
           <a href={preview.link} target="_blank" rel="noreferrer" className="preview-img-link">
             <img src={preview.image} alt={preview.title || "card preview"} className="preview-img" />
