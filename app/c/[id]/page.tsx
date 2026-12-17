@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { head } from "@vercel/blob";
 import { notFound } from "next/navigation";
 import CardMedia from "./CardMedia";
+import { cardText, normalizeLang } from "../../../lib/i18n";
 
 type Props = { params: Promise<{ id: string }> };
 
-type CardData = { image: string; target: string; title: string; videos?: string[]; sponsorLink?: string };
-const VIDEO_INSTRUCTION = "নিচের বাটনে চাপ দিয়ে ভিডিও দেখুন";
+type VideoItem = { type: "youtube" | "drive"; id: string };
+type CardData = { image: string; target: string; title: string; videos?: unknown[]; sponsorLink?: string; lang?: string };
 
 async function getCard(id: string) {
   if (!/^[a-f0-9]{8}$/.test(id)) return null;
@@ -18,17 +19,36 @@ async function getCard(id: string) {
   }
 }
 
-function getVideos(card: CardData) {
-  return Array.isArray(card.videos)
-    ? card.videos.filter((v): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{11}$/.test(v)).slice(0, 10)
-    : [];
+function getVideos(card: CardData): VideoItem[] {
+  if (!Array.isArray(card.videos)) return [];
+  const out: VideoItem[] = [];
+  for (const v of card.videos) {
+    if (typeof v === "string" && /^[A-Za-z0-9_-]{11}$/.test(v)) {
+      out.push({ type: "youtube", id: v });
+      continue;
+    }
+    if (v && typeof v === "object") {
+      const o = v as { type?: unknown; id?: unknown };
+      if (o.type === "youtube" && typeof o.id === "string" && /^[A-Za-z0-9_-]{11}$/.test(o.id)) {
+        out.push({ type: "youtube", id: o.id });
+        continue;
+      }
+      if (o.type === "drive" && typeof o.id === "string" && /^[A-Za-z0-9_-]+$/.test(o.id)) {
+        out.push({ type: "drive", id: o.id });
+      }
+    }
+    if (out.length >= 10) break;
+  }
+  return out.slice(0, 10);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const card = await getCard((await params).id);
   if (!card) return {};
+  const lang = normalizeLang(card.lang);
+  const t = cardText[lang];
   const videos = getVideos(card);
-  const title = card.title || (videos.length > 0 ? VIDEO_INSTRUCTION : "View");
+  const title = card.title || (videos.length > 0 ? t.instruction : t.view);
   return {
     title,
     openGraph: { title, images: [card.image] },
@@ -39,11 +59,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Card({ params }: Props) {
   const card = await getCard((await params).id);
   if (!card) notFound();
+  const lang = normalizeLang(card.lang);
+  const t = cardText[lang];
   const videos = getVideos(card);
   const ownAdImageUrl = process.env.OWN_AD_IMAGE_URL || "";
   const sponsorLink = typeof card.sponsorLink === "string" ? card.sponsorLink : "";
   return (
-    <main className="card">
+    <main className="card" lang={lang}>
       <CardMedia
         image={card.image}
         title={card.title || ""}
@@ -51,10 +73,11 @@ export default async function Card({ params }: Props) {
         videos={videos}
         ownAdImageUrl={ownAdImageUrl}
         ownAdLink={sponsorLink}
+        lang={lang}
       />
-      <small>Sponsored</small>
+      <small>{t.sponsored}</small>
       <a className="sponsored-btn" href={card.target} target="_blank" rel="nofollow sponsored noopener">
-        Sponsored অফার দেখুন
+        {t.sponsoredOffer}
       </a>
     </main>
   );

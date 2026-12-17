@@ -1,4 +1,5 @@
 import { del, head, list } from "@vercel/blob";
+import { apiMessages, normalizeLang } from "../../../lib/i18n";
 
 const fail = (error: string, status = 400) => Response.json({ error }, { status });
 const isHexId = (id: string) => /^[a-f0-9]{8}$/.test(id);
@@ -14,14 +15,15 @@ async function readCard(url: string): Promise<{ image: string; target: string; t
 }
 
 export async function POST(req: Request) {
-  let body: { password?: string };
+  let body: { password?: string; lang?: string };
   try {
-    body = (await req.json()) as { password?: string };
+    body = (await req.json()) as { password?: string; lang?: string };
   } catch {
-    return fail("ভুল অনুরোধ");
+    return fail(apiMessages.bn.badRequest);
   }
+  const t = apiMessages[normalizeLang(body.lang)];
   const password = process.env.APP_PASSWORD;
-  if (!password || body.password !== password) return fail("পাসওয়ার্ড ভুল", 401);
+  if (!password || body.password !== password) return fail(t.badPassword, 401);
 
   const cards: CardInfo[] = [];
   const cardBlobs: { id: string; url: string; uploadedAt: Date }[] = [];
@@ -53,17 +55,18 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  let body: { password?: string; id?: string };
+  let body: { password?: string; id?: string; lang?: string };
   try {
-    body = (await req.json()) as { password?: string; id?: string };
+    body = (await req.json()) as { password?: string; id?: string; lang?: string };
   } catch {
-    return fail("ভুল অনুরোধ");
+    return fail(apiMessages.bn.badRequest);
   }
+  const t = apiMessages[normalizeLang(body.lang)];
   const password = process.env.APP_PASSWORD;
-  if (!password || body.password !== password) return fail("পাসওয়ার্ড ভুল", 401);
+  if (!password || body.password !== password) return fail(t.badPassword, 401);
 
   const id = String(body.id ?? "");
-  if (!isHexId(id)) return fail("ভুল আইডি");
+  if (!isHexId(id)) return fail(t.badId);
 
   let imageUrl = "";
   try {

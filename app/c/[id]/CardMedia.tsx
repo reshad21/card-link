@@ -1,22 +1,38 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { cardText, normalizeLang, type Lang } from "../../../lib/i18n";
+
+type VideoItem = { type: "youtube" | "drive"; id: string };
 
 type Props = {
   image: string;
   title: string;
   target: string;
-  videos: string[];
+  videos: VideoItem[];
   ownAdImageUrl: string;
   ownAdLink: string;
+  lang?: string;
 };
 
-const INSTRUCTION = "নিচের বাটনে চাপ দিয়ে ভিডিও দেখুন";
 const AD_SEEN_KEY = "own_ad_seen";
 
-export default function CardMedia({ image, title, target, videos, ownAdImageUrl, ownAdLink }: Props) {
+function embedSrc(video: VideoItem) {
+  if (video.type === "drive") return `https://drive.google.com/file/d/${video.id}/preview`;
+  return `https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&playsinline=1&rel=0`;
+}
+
+function thumbSrc(video: VideoItem) {
+  if (video.type === "drive") return `https://drive.google.com/thumbnail?id=${video.id}&sz=w320`;
+  return `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
+}
+
+export default function CardMedia({ image, title, target, videos, ownAdImageUrl, ownAdLink, lang }: Props) {
+  const l: Lang = normalizeLang(lang);
+  const t = cardText[l];
   const [active, setActive] = useState<number | null>(null);
   const [pendingVideo, setPendingVideo] = useState<number | null>(null);
+  const [brokenThumbs, setBrokenThumbs] = useState<Record<number, boolean>>({});
   const playerRef = useRef<HTMLDivElement | null>(null);
 
   const hasOwnAd = Boolean(ownAdLink);
@@ -62,23 +78,23 @@ export default function CardMedia({ image, title, target, videos, ownAdImageUrl,
     startPlay(i);
   }
 
-  const activeId = active !== null ? videos[active] : null;
+  const activeVideo = active !== null ? videos[active] : null;
   const showInstruction = videos.length > 0;
 
   return (
     <div className="card-media">
       <div className="player" ref={playerRef}>
-        {activeId ? (
+        {activeVideo ? (
           <div className="player-frame-wrap">
             <iframe
               className="player-frame"
-              src={`https://www.youtube-nocookie.com/embed/${activeId}?autoplay=1&playsinline=1&rel=0`}
-              title={`ভিডিও ${active! + 1}`}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              src={embedSrc(activeVideo)}
+              title={t.video(active! + 1)}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               allowFullScreen
             />
-            <button type="button" className="player-close" onClick={() => setActive(null)} aria-label="ভিডিও বন্ধ করুন">
-              ✕ বন্ধ করুন
+            <button type="button" className="player-close" onClick={() => setActive(null)} aria-label={t.closeVideo}>
+              ✕ {t.close}
             </button>
           </div>
         ) : (
@@ -89,18 +105,29 @@ export default function CardMedia({ image, title, target, videos, ownAdImageUrl,
       </div>
 
       {title ? <h2>{title}</h2> : null}
-      {showInstruction && <p className="video-instruction">{INSTRUCTION}</p>}
+      {showInstruction && <p className="video-instruction">{t.instruction}</p>}
 
       {videos.length > 0 && (
         <section className="videos">
-          <h3 className="videos-title">ভিডিও</h3>
+          <h3 className="videos-title">{t.videos}</h3>
           <div className="videos-grid">
-            {videos.map((id, i) => {
+            {videos.map((video, i) => {
               const selected = active === i;
+              const broken = brokenThumbs[i];
               return (
                 <div key={i} className={`video-tile${selected ? " active" : ""}`}>
-                  <button type="button" className="video-thumb-btn" onClick={() => handleTileClick(i)} aria-label={`ভিডিও ${i + 1} চালান`}>
-                    <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt={`ভিডিও ${i + 1}`} className="video-thumb" loading="lazy" />
+                  <button type="button" className="video-thumb-btn" onClick={() => handleTileClick(i)} aria-label={t.playVideo(i + 1)}>
+                    {broken ? (
+                      <div className="video-thumb-fallback" aria-hidden="true" />
+                    ) : (
+                      <img
+                        src={thumbSrc(video)}
+                        alt={t.video(i + 1)}
+                        className="video-thumb"
+                        loading="lazy"
+                        onError={() => setBrokenThumbs((m) => ({ ...m, [i]: true }))}
+                      />
+                    )}
                     <span className="video-play" aria-hidden="true">
                       <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
                         <path d="M8 5v14l11-7z" />
@@ -116,19 +143,19 @@ export default function CardMedia({ image, title, target, videos, ownAdImageUrl,
       )}
 
       {pendingVideo !== null && hasOwnAd && (
-        <div className="ad-modal" role="dialog" aria-modal="true" aria-label="স্পনসর">
+        <div className="ad-modal" role="dialog" aria-modal="true" aria-label={t.adLabel}>
           <div className="ad-modal-card">
             <div className="ad-modal-head">
-              <span className="ad-badge">বিজ্ঞাপন</span>
-              <button type="button" className="ad-close" onClick={closeAd} aria-label="বন্ধ করুন">
+              <span className="ad-badge">{t.adBadge}</span>
+              <button type="button" className="ad-close" onClick={closeAd} aria-label={t.close}>
                 ✕
               </button>
             </div>
             <div className="ad-modal-body">
-              <p className="ad-modal-text">ভিডিওটি দেখতে নিচের বাটনে চাপ দিন। একটি বিজ্ঞাপন পেজ নতুন ট্যাবে খুলবে।</p>
+              <p className="ad-modal-text">{t.adText}</p>
               {ownAdImageUrl ? (
                 <a href={ownAdLink} target="_blank" rel="nofollow sponsored noopener" className="ad-media-link">
-                  <img src={ownAdImageUrl} alt="বিজ্ঞাপন" className="ad-image" />
+                  <img src={ownAdImageUrl} alt={t.adAlt} className="ad-image" />
                 </a>
               ) : null}
             </div>
@@ -140,7 +167,7 @@ export default function CardMedia({ image, title, target, videos, ownAdImageUrl,
                 rel="nofollow sponsored noopener"
                 onClick={openSponsorAndPlay}
               >
-                Sponsor পেজ খুলুন
+                {t.sponsorOpen}
               </a>
             </div>
           </div>

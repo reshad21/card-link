@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import Swal from "sweetalert2";
+import { LANG_KEY, normalizeLang, ui, type Lang } from "../lib/i18n";
 
 const PW_KEY = "cardlink_password";
 const SPONSOR_KEY = "cardlink_sponsor";
@@ -23,14 +24,14 @@ async function makeOgImage(file: File): Promise<File> {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("ছবি পড়া যায়নি"));
+      el.onerror = () => reject(new Error("image"));
       el.src = url;
     });
     const canvas = document.createElement("canvas");
     canvas.width = OG_W;
     canvas.height = OG_H;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas সমর্থিত নয়");
+    if (!ctx) throw new Error("canvas");
 
     const coverScale = Math.max(OG_W / img.width, OG_H / img.height);
     const cw = img.width * coverScale;
@@ -46,7 +47,7 @@ async function makeOgImage(file: File): Promise<File> {
     ctx.drawImage(img, (OG_W - dw) / 2, (OG_H - dh) / 2, dw, dh);
 
     const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("ছবি তৈরি করা যায়নি"))), "image/jpeg", 0.92);
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("image"))), "image/jpeg", 0.92);
     });
     return new File([blob], "card.jpg", { type: "image/jpeg" });
   } finally {
@@ -64,8 +65,13 @@ export default function Home() {
   const [cards, setCards] = useState<CardItem[]>([]);
   const [cardsLoading, setCardsLoading] = useState(false);
   const [usedBytes, setUsedBytes] = useState<number | null>(null);
+  const [lang, setLang] = useState<Lang>("bn");
+  const [cardLang, setCardLang] = useState<Lang>("bn");
 
-  const loadCards = useCallback(async (pw: string) => {
+  const t = ui[lang];
+  const locale = lang === "bn" ? "bn-BD" : "en-US";
+
+  const loadCards = useCallback(async (pw: string, l: Lang) => {
     if (!pw) {
       setCards([]);
       setUsedBytes(null);
@@ -76,14 +82,14 @@ export default function Home() {
       const res = await fetch("/api/cards", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: pw }),
+        body: JSON.stringify({ password: pw, lang: l }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setCards(Array.isArray(data.cards) ? data.cards : []);
       setUsedBytes(typeof data.usedBytes === "number" ? data.usedBytes : null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "কার্ড লোড করা যায়নি";
+      const msg = err instanceof Error ? err.message : ui[l].toastLoadFail;
       toast.error(msg);
       setCards([]);
       setUsedBytes(null);
@@ -94,10 +100,13 @@ export default function Home() {
 
   useEffect(() => {
     try {
+      const savedLang = normalizeLang(localStorage.getItem(LANG_KEY));
+      setLang(savedLang);
+      setCardLang(savedLang);
       const saved = localStorage.getItem(PW_KEY);
       if (saved) {
         setPassword(saved);
-        void loadCards(saved);
+        void loadCards(saved, savedLang);
       }
       const savedTarget = localStorage.getItem(TARGET_KEY);
       if (savedTarget) setTarget(savedTarget);
@@ -105,6 +114,11 @@ export default function Home() {
       if (savedSponsor) setSponsorLink(savedSponsor);
     } catch {}
   }, [loadCards]);
+
+  function changeLang(next: Lang) {
+    setLang(next);
+    try { localStorage.setItem(LANG_KEY, next); } catch {}
+  }
 
   function forgetPassword() {
     try {
@@ -125,6 +139,7 @@ export default function Home() {
       if (file instanceof File && file.size > 0) {
         form.set("file", await makeOgImage(file));
       }
+      form.set("lang", cardLang);
       const res = await fetch("/api/create", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -141,10 +156,10 @@ export default function Home() {
         localStorage.setItem(TARGET_KEY, targetValue);
         localStorage.setItem(SPONSOR_KEY, sponsor);
       } catch {}
-      if (pw) await loadCards(pw);
-      toast.success("Card তৈরি হয়েছে");
+      if (pw) await loadCards(pw, lang);
+      toast.success(t.toastCreated);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "কিছু একটা সমস্যা হয়েছে");
+      toast.error(err instanceof Error ? err.message : t.toastGenericFail);
     } finally {
       setBusy(false);
     }
@@ -152,30 +167,30 @@ export default function Home() {
 
   async function deleteCard(id: string) {
     if (!password) return;
-    toast.loading("ডিলিট হচ্ছে...", { id });
+    toast.loading(t.deleting, { id });
     try {
       const res = await fetch("/api/cards", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password, id }),
+        body: JSON.stringify({ password, id, lang }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      await loadCards(password);
-      toast.success("কার্ড ডিলিট হয়েছে", { id });
+      await loadCards(password, lang);
+      toast.success(t.toastDeleteOk, { id });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "ডিলিট করা যায়নি", { id });
+      toast.error(err instanceof Error ? err.message : t.toastDeleteFail, { id });
     }
   }
 
   async function confirmDelete(id: string) {
     const result = await Swal.fire({
       icon: "warning",
-      title: "কার্ডটি ডিলিট করবেন?",
-      text: "এই link আর কাজ করবে না",
+      title: t.deleteConfirmTitle,
+      text: t.deleteConfirmText,
       showCancelButton: true,
-      confirmButtonText: "ডিলিট",
-      cancelButtonText: "বাতিল",
+      confirmButtonText: t.delete,
+      cancelButtonText: t.cancel,
       confirmButtonColor: "#dc2626",
       focusCancel: true,
       reverseButtons: true,
@@ -188,65 +203,67 @@ export default function Home() {
   async function copyText(text: string) {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success("Link কপি হয়েছে");
+      toast.success(t.toastCopied);
     } catch {
-      toast.error("কপি করা যায়নি");
+      toast.error(t.toastCopyFail);
     }
   }
 
   return (
     <main>
-      <h1>Card Link Maker</h1>
+      <div className="lang-switch" aria-label={t.langSwitchLabel}>
+        <button type="button" className={`lang-btn${lang === "bn" ? " active" : ""}`} onClick={() => changeLang("bn")}>বাংলা</button>
+        <span className="lang-sep">|</span>
+        <button type="button" className={`lang-btn${lang === "en" ? " active" : ""}`} onClick={() => changeLang("en")}>English</button>
+      </div>
+      <h1>{t.homeTitle}</h1>
       <form onSubmit={submit}>
         <label>
-          ছবি আপলোড করুন (সর্বোচ্চ 4MB)
+          {t.uploadLabel}
           <input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/gif" />
         </label>
         <label>
-          অথবা ছবির URL
-          <input type="url" name="imageUrl" placeholder="https://..." />
+          {t.imageUrlLabel}
+          <input type="url" name="imageUrl" placeholder={t.imageUrlPlaceholder} />
         </label>
         <label>
-        <label>
-          ????? Direct link
+          {t.directLinkLabel}
           <input
             type="url"
             name="target"
             required
-            placeholder="https://..."
+            placeholder={t.directLinkPlaceholder}
             value={target}
             onChange={(e) => setTarget(e.target.value)}
           />
         </label>
         <label>
-          ????? Sponsor link (popup-?? ????)
+          {t.sponsorLabel}
           <input
             type="url"
             name="sponsorLink"
-            placeholder="https://..."
-            value={sponsorLink}
-            onChange={(e) => setSponsorLink(e.target.value)}
-          />
-        </label>
-          Card title
-          <input name="title" maxLength={80} placeholder="ঐচ্ছিক" />
-        </label>
-        <label>
-          YouTube ভিডিও লিংক (প্রতি লাইনে একটি, সর্বোচ্চ ১০টি)
-          <textarea name="videos" rows={4} placeholder={"https://www.youtube.com/watch?v=...\nhttps://youtu.be/..."} />
-        </label>
-        <label>
-          নিজের Sponsor link (popup-এর জন্য)
-          <input
-            type="url"
-            name="sponsorLink"
-            placeholder="https://..."
+            placeholder={t.sponsorPlaceholder}
             value={sponsorLink}
             onChange={(e) => setSponsorLink(e.target.value)}
           />
         </label>
         <label>
-          পাসওয়ার্ড
+          {t.titleLabel}
+          <input name="title" maxLength={80} placeholder={t.titlePlaceholder} />
+        </label>
+        <label>
+          {t.videosLabel}
+          <textarea name="videos" rows={4} placeholder={t.videosPlaceholder} />
+        </label>
+        <label>
+          {t.cardLangLabel}
+          <select name="lang" value={cardLang} onChange={(e) => setCardLang(normalizeLang(e.target.value))}>
+            <option value="bn">বাংলা</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label>
+          {t.passwordLabel}
           <div className="pw-row">
             <div className="pw-input-wrap">
               <input
@@ -260,8 +277,8 @@ export default function Home() {
                 type="button"
                 className="pw-toggle"
                 onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
-                title={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                aria-label={showPassword ? t.hidePassword : t.showPassword}
+                title={showPassword ? t.hidePassword : t.showPassword}
               >
                 {showPassword ? (
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -279,15 +296,15 @@ export default function Home() {
               </button>
             </div>
             <button type="button" className="btn-ghost" onClick={forgetPassword}>
-              ভুলে যান
+              {t.forget}
             </button>
           </div>
         </label>
-        <button disabled={busy}>{busy ? "তৈরি হচ্ছে..." : "Card বানান"}</button>
+        <button disabled={busy}>{busy ? t.creating : t.create}</button>
       </form>
       {preview && (
         <div className="preview box">
-          <p className="preview-label">প্রিভিউ</p>
+          <p className="preview-label">{t.preview}</p>
           <a href={preview.link} target="_blank" rel="noreferrer" className="preview-img-link">
             <img src={preview.image} alt={preview.title || "card preview"} className="preview-img" />
           </a>
@@ -299,43 +316,45 @@ export default function Home() {
           </p>
           <div className="preview-actions">
             <button type="button" onClick={() => copyText(preview.link)}>
-              Link কপি করুন
+              {t.copyLink}
             </button>
             <a className="btn-link" href={preview.link} target="_blank" rel="noreferrer">
-              Open
+              {t.open}
             </a>
             <a className="btn-link" href={fbDebugUrl(preview.link)} target="_blank" rel="noreferrer">
-              FB Debug
+              {t.fbDebug}
             </a>
           </div>
+          <p className="help-note">{t.helpNote}</p>
+          <button type="button" className="btn-secondary" onClick={() => copyText(`${preview.link}?v=${Date.now()}`)}>
+            {t.copyNewLink}
+          </button>
         </div>
       )}
 
       <section className="my-cards">
         <div className="my-cards-head">
-          <h2>আমার Cards</h2>
-          <button type="button" className="btn-secondary btn-small" onClick={() => loadCards(password)} disabled={cardsLoading || !password}>
-            {cardsLoading ? "লোড হচ্ছে..." : "রিফ্রেশ"}
+          <h2>{t.myCards}</h2>
+          <button type="button" className="btn-secondary btn-small" onClick={() => loadCards(password, lang)} disabled={cardsLoading || !password}>
+            {cardsLoading ? t.loading : t.refresh}
           </button>
         </div>
         {usedBytes !== null && (() => {
-          const usedMB = usedBytes / (1024 * 1024);
-          const remainingMB = Math.max(0, (STORAGE_LIMIT_BYTES - usedBytes) / (1024 * 1024));
+          const usedMB = (usedBytes / (1024 * 1024)).toFixed(1);
+          const remainingMB = Math.max(0, (STORAGE_LIMIT_BYTES - usedBytes) / (1024 * 1024)).toFixed(1);
           const pct = Math.min(100, (usedBytes / STORAGE_LIMIT_BYTES) * 100);
           const danger = pct > 80;
           return (
             <div className="storage">
-              <p className="storage-text">
-                ব্যবহার হয়েছে {usedMB.toFixed(1)} MB / 1 GB, বাকি {remainingMB.toFixed(1)} MB
-              </p>
-              <div className="storage-bar" aria-label="স্টোরেজ ব্যবহার">
+              <p className="storage-text">{t.storageUsed(usedMB, remainingMB)}</p>
+              <div className="storage-bar" aria-label={t.storageLabel}>
                 <div className={`storage-fill${danger ? " danger" : ""}`} style={{ width: `${pct}%` }} />
               </div>
             </div>
           );
         })()}
-        {!password && <p className="muted">পাসওয়ার্ড দিলে আপনার কার্ডগুলো দেখা যাবে।</p>}
-        {password && !cardsLoading && cards.length === 0 && <p className="muted">এখনো কোনো কার্ড নেই।</p>}
+        {!password && <p className="muted">{t.noPassword}</p>}
+        {password && !cardsLoading && cards.length === 0 && <p className="muted">{t.noCards}</p>}
         <div className="cards-grid">
           {cards.map((card) => {
             const cardLink = `${typeof window !== "undefined" ? window.location.origin : ""}/c/${card.id}`;
@@ -345,17 +364,20 @@ export default function Home() {
                   <img src={card.image} alt={card.title || "card"} className="card-thumb" />
                 </a>
                 <div className="card-item-body">
-                  <p className="card-item-title">{card.title || "শিরোনাম নেই"}</p>
-                  <p className="card-item-date">{new Date(card.createdAt).toLocaleString("bn-BD")}</p>
+                  <p className="card-item-title">{card.title || t.cardNoTitle}</p>
+                  <p className="card-item-date">{new Date(card.createdAt).toLocaleString(locale)}</p>
                   <div className="card-item-actions">
                     <button type="button" className="btn-secondary btn-small" onClick={() => copyText(cardLink)}>
-                      Link কপি
+                      {t.copyLinkShort}
+                    </button>
+                    <button type="button" className="btn-secondary btn-small" onClick={() => copyText(`${cardLink}?v=${Date.now()}`)}>
+                      {t.copyNewLink}
                     </button>
                     <a className="btn-link btn-small" href={fbDebugUrl(cardLink)} target="_blank" rel="noreferrer">
-                      FB Debug
+                      {t.fbDebug}
                     </a>
                     <button type="button" className="btn-danger btn-small" onClick={() => void confirmDelete(card.id)}>
-                      ডিলিট
+                      {t.delete}
                     </button>
                   </div>
                 </div>
